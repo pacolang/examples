@@ -1,0 +1,103 @@
+// A list of tasks kept in a JSON file: subcommands, options and exit statuses
+// with the `cli` library, and reading and writing data with `json`.
+module todo;
+
+use github.com/pacolang/cli;
+use github.com/pacolang/json;
+use stdlib::fs;
+use stdlib::io;
+use stdlib::string;
+
+struct Task {
+    title: string,
+    done: bool,
+
+    fn to_json(&self) -> json::Value {
+        let mut object = json::Object::new();
+        object.insert("title", json::Value::String(self.title.clone()));
+        object.insert("done", json::Value::Bool(self.done));
+        json::Value::Object(object)
+    }
+
+    fn from_json(value: &json::Value) -> Option<Task> {
+        let title = value.get(&"title")?.as_string()?.clone();
+        let done = value.get(&"done")?.as_bool()?;
+        Some(Task { title, done })
+    }
+}
+
+fn load(path: &string) -> Result<Vec<Task>, string> {
+    let mut tasks = Vec::new();
+    if !fs::exists(path) {
+        return Ok(tasks);
+    }
+    let text = io::read_file(path).map_err(|e| e.display())?;
+    let value = json::parse(&text).map_err(|e| path.clone() + ":" + e.display())?;
+    let items = value.as_array().ok_or(path.clone() + ": expected a list of tasks")?;
+    for item in items {
+        tasks.push(Task::from_json(item).ok_or(path.clone() + ": a task needs `title` and `done`")?);
+    }
+    Ok(tasks)
+}
+
+fn save(path: &string, tasks: &Vec<Task>) -> Result<(), string> {
+    let items = tasks.iter().map(|task| task.to_json()).collect<Vec<json::Value>>();
+    let text = json::Value::Array(items).to_pretty() + "\n";
+    io::write_file(path, &text).map_err(|e| e.display())
+}
+
+fn show(tasks: &Vec<Task>, all: bool) {
+    let mut number = 0;
+    for task in tasks {
+        number += 1;
+        if task.done && !all {
+            continue;
+        }
+        let mark = if task.done { "x" } else { " " };
+        print(number.display() + ". [" + mark + "] " + task.title);
+    }
+}
+
+fn position(text: &string, count: i64) -> Result<i64, string> {
+    match text.parse_int() {
+        Some(n) if n >= 1 && n <= count => Ok(n - 1),
+        _ => Err("there is no task " + text.clone()),
+    }
+}
+
+fn run(matches: &cli::Matches) -> Result<(), string> {
+    let path = matches.value("file").unwrap_or(&"todo.json").clone();
+    let mut tasks = load(&path)?;
+    match matches.command() {
+        Some(("add", options)) => {
+            let title = options.values("TITLE").join(&" ");
+            tasks.push(Task { title, done: false });
+            save(&path, &tasks)?;
+        }
+        Some(("done", options)) => {
+            let index = position(options.value("NUMBER").unwrap(), tasks.len())?;
+            tasks[index].done = true;
+            save(&path, &tasks)?;
+        }
+        Some((_, options)) => show(&tasks, options.has("all")),
+        None => show(&tasks, false),
+    }
+    Ok(())
+}
+
+fn main() -> i64 {
+    let app = cli::Command::new("todo")
+        .about("Keeps a list of tasks in a JSON file")
+        .version("1.0.0")
+        .flag(cli::Flag::value("file", "PATH").short('f').help("Where the tasks are"))
+        .command(cli::Command::new("add").about("Adds a task").arg(cli::Arg::many("TITLE")))
+        .command(cli::Command::new("done").about("Marks a task as done").arg(cli::Arg::required("NUMBER")))
+        .command(cli::Command::new("list").about("Lists the tasks").flag(cli::Flag::switch("all").short('a')));
+    match run(&app.parse_env()) {
+        Ok(_) => 0,
+        Err(message) => {
+            let _ = io::write_err(&("todo: " + message + "\n"));
+            1
+        }
+    }
+}
