@@ -1,0 +1,10 @@
+[[package]]
+path = "github.com/pacolang/http"
+tag = "v0.1.0-rc.1"
+commit = "747507581374de5d81d75920943bd083d5e52629f4456ab7f071ac6d5cec5a53"
+
+[[package]]
+path = "github.com/pacolang/json"
+tag = "v0.1.0-rc.1"
+commit = "83a268a92babd16acd6780be816bda385bcf2c08"
+

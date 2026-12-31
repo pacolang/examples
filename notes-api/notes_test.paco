@@ -1,0 +1,30 @@
+module notes;
+
+use github.com/pacolang/http;
+use stdlib::net;
+use stdlib::test;
+
+#[test]
+fn creates_reads_and_deletes_a_note() {
+    let listener = net::listen_on(&"127.0.0.1", 0).unwrap();
+    let url = "http://127.0.0.1:" + listener.port().display() + "/notes";
+    let server = http::Server::new(routes().handler(), http::Options::new());
+    let running = server.clone();
+    let done = spawn { running.serve(listener) };
+
+    let mut created = http::post(url.clone(), "application/json", "{\"text\": \"olá\"}".to_bytes()).unwrap();
+    test::assert_eq(created.status, 201);
+    test::assert_eq(created.text().unwrap(), "{\"id\":1,\"text\":\"olá\"}");
+
+    let mut listed = http::get(url.clone()).unwrap();
+    test::assert_eq(listed.text().unwrap(), "[{\"id\":1,\"text\":\"olá\"}]");
+
+    let refused = http::post(url.clone(), "application/json", "{\"text\": 1}".to_bytes()).unwrap();
+    test::assert_eq(refused.status, 400);
+
+    let deleted = http::Fetch::new("DELETE", url + "/1").send().unwrap();
+    test::assert_eq(deleted.status, 204);
+
+    server.stop();
+    let _ = done.join();
+}

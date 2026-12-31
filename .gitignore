@@ -1,0 +1,5 @@
+# What `paco build` writes next to the source
+main
+main.exe
+# Where `todo` keeps its tasks
+todo.json

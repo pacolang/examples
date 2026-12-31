@@ -56,6 +56,15 @@ Exemplos atuais:
 - [`http-server/main.paco`](http-server/main.paco) — um servidor HTTP/1.1
   mínimo que cria uma tarefa por conexão, demonstrando o modelo de
   concorrência do Paco.
+- [`todo`](todo/main.paco): uma lista de tarefas para o terminal, com
+  subcomandos, guardada em um arquivo JSON. Usa as bibliotecas
+  [`cli`][cli-url] e [`json`][json-url].
+  `cd todo && paco get && paco run -- add "comprar leite"`
+- [`notes-api`](notes-api/main.paco): uma API JSON sobre HTTP, com um teste que
+  a chama. Usa as bibliotecas [`http`][http-url] e [`json`][json-url].
+  `cd notes-api && paco get && paco run`
+- [`word-count`](word-count/main.paco): conta as palavras dos arquivos `.txt` de
+  um diretório, lendo oito por vez. `cd word-count && paco run -- <diretório>`
 
 ## Começando
 
@@ -103,6 +112,9 @@ Link do projeto: [https://github.com/pacolang/paco](https://github.com/pacolang/
 
 
 [paco-url]: https://github.com/pacolang/paco
+[cli-url]: https://github.com/pacolang/cli
+[http-url]: https://github.com/pacolang/http
+[json-url]: https://github.com/pacolang/json
 [contributors-shield]: https://img.shields.io/github/contributors/pacolang/examples.svg?style=for-the-badge
 [contributors-url]: https://github.com/pacolang/examples/graphs/contributors
 [forks-shield]: https://img.shields.io/github/forks/pacolang/examples.svg?style=for-the-badge

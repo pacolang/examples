@@ -1,0 +1,112 @@
+// A JSON API over HTTP. Each connection has its own task, and the handlers
+// share the notes, which live in memory, through an `Arc<Mutex<..>>`.
+module notes;
+
+use github.com/pacolang/http;
+use github.com/pacolang/json;
+use stdlib::env;
+use stdlib::net;
+use stdlib::string;
+
+struct Store {
+    next_id: i64,
+    notes: Map<i64, string>,
+
+    fn new() -> Store {
+        Store { next_id: 1, notes: Map::new() }
+    }
+
+    fn add(&mut self, text: string) -> i64 {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.notes.insert(id, text);
+        id
+    }
+}
+
+fn note_json(id: i64, text: &string) -> json::Value {
+    let mut object = json::Object::new();
+    object.insert("id", json::Value::Int(id));
+    object.insert("text", json::Value::String(text.clone()));
+    json::Value::Object(object)
+}
+
+fn failure(status: i64, message: string) -> http::Response {
+    let mut object = json::Object::new();
+    object.insert("error", json::Value::String(message));
+    http::Response::json(json::Value::Object(object).to_string()).with_status(status)
+}
+
+fn text_of(request: &mut http::Request) -> Result<string, http::Response> {
+    let body = request.text().map_err(|e| e.response())?;
+    let value = json::parse(&body).map_err(|e| failure(400, e.display()))?;
+    match value.get(&"text") {
+        Some(json::Value::String(text)) => Ok(text.clone()),
+        _ => Err(failure(400, "`text` must be a string")),
+    }
+}
+
+fn create(store: &Mutex<Store>, request: &mut http::Request) -> http::Response {
+    match text_of(request) {
+        Ok(text) => {
+            let id = store.update(|s| s.add(text.clone()));
+            http::Response::json(note_json(id, &text).to_string()).with_status(201)
+        }
+        Err(response) => response,
+    }
+}
+
+fn list(store: &Mutex<Store>) -> http::Response {
+    let items = store.read(|s| {
+        let mut ids = s.notes.iter().map(|(id, _)| *id).collect<Vec<i64>>();
+        ids.sort();
+        ids.iter().map(|id| note_json(*id, s.notes.get(id).unwrap())).collect<Vec<json::Value>>()
+    });
+    http::Response::json(json::Value::Array(items).to_string())
+}
+
+fn show(store: &Mutex<Store>, request: &mut http::Request) -> http::Response {
+    let id = request.param("id").parse_int().unwrap_or(0);
+    let found = store.read(|s| s.notes.get(&id).map(|text| note_json(id, text)));
+    match found {
+        Some(note) => http::Response::json(note.to_string()),
+        None => failure(404, "no such note"),
+    }
+}
+
+fn remove(store: &Mutex<Store>, request: &mut http::Request) -> http::Response {
+    let id = request.param("id").parse_int().unwrap_or(0);
+    match store.update(|s| s.notes.remove(&id)) {
+        Some(_) => http::Response::status(204),
+        None => failure(404, "no such note"),
+    }
+}
+
+fn routes() -> http::Router {
+    let store = Arc::new(Mutex::new(Store::new()));
+    let (a, b, c, d) = (store.clone(), store.clone(), store.clone(), store);
+    http::Router::new()
+        .get("/notes", move |_| list(a.get()))
+        .post("/notes", move |request| create(b.get(), request))
+        .get("/notes/{id}", move |request| show(c.get(), request))
+        .delete("/notes/{id}", move |request| remove(d.get(), request))
+}
+
+fn main() -> i64 {
+    let port = env::var(&"PORT").and_then(|text| text.parse_int()).unwrap_or(8080);
+    let listener = match net::listen_on(&"127.0.0.1", port) {
+        Ok(listener) => listener,
+        Err(error) => {
+            print("cannot listen: " + error.message);
+            return 1;
+        }
+    };
+    print("listening on http://127.0.0.1:" + port.display());
+    match http::serve(listener, routes().handler()) {
+        Ok(_) => 0,
+        Err(error) => {
+            print(error.display());
+            1
+        }
+    }
+}

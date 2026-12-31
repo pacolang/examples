@@ -54,6 +54,14 @@ Current examples:
 - [`http-server/main.paco`](http-server/main.paco) — a minimal HTTP/1.1
   server that spawns one task per connection, demonstrating Paco's
   concurrency model.
+- [`todo`](todo/main.paco): a command-line task list with subcommands, kept in a
+  JSON file. Uses the [`cli`][cli-url] and [`json`][json-url] libraries.
+  `cd todo && paco get && paco run -- add "buy milk"`
+- [`notes-api`](notes-api/main.paco): a JSON API over HTTP, with a test that
+  calls it. Uses the [`http`][http-url] and [`json`][json-url] libraries.
+  `cd notes-api && paco get && paco run`
+- [`word-count`](word-count/main.paco): counts the words of the `.txt` files in a
+  directory, reading eight at a time. `cd word-count && paco run -- <directory>`
 
 ## Getting Started
 
@@ -100,6 +108,9 @@ more information.
 Project Link: [https://github.com/pacolang/paco](https://github.com/pacolang/paco)
 
 [paco-url]: https://github.com/pacolang/paco
+[cli-url]: https://github.com/pacolang/cli
+[http-url]: https://github.com/pacolang/http
+[json-url]: https://github.com/pacolang/json
 [contributors-shield]: https://img.shields.io/github/contributors/pacolang/examples.svg?style=for-the-badge
 [contributors-url]: https://github.com/pacolang/examples/graphs/contributors
 [forks-shield]: https://img.shields.io/github/forks/pacolang/examples.svg?style=for-the-badge

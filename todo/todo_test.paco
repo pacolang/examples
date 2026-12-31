@@ -1,0 +1,27 @@
+module todo;
+
+use github.com/pacolang/json;
+use stdlib::test;
+
+#[test]
+fn reads_back_what_it_writes() {
+    let task = Task { title: "buy \"milk\"", done: true };
+    let text = task.to_json().to_string();
+    let read = Task::from_json(&json::parse(&text).unwrap()).unwrap();
+    test::assert_eq(read.title, "buy \"milk\"");
+    test::assert(read.done);
+}
+
+#[test]
+fn refuses_a_task_without_a_title() {
+    let value = json::parse(&"{\"done\": true}").unwrap();
+    test::assert(Task::from_json(&value).is_none());
+}
+
+#[test]
+fn takes_only_the_number_of_a_task() {
+    test::assert_eq(position(&"2", 2), Ok(1));
+    test::assert_err(position(&"3", 2));
+    test::assert_err(position(&"0", 2));
+    test::assert_err(position(&"x", 2));
+}

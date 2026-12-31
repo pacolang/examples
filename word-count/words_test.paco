@@ -1,0 +1,19 @@
+module words;
+
+use stdlib::test;
+
+#[test]
+fn counts_lines_and_words() {
+    let report = count(&"To be or\nnot to  be\n");
+    test::assert_eq(report.lines, 2);
+    test::assert_eq(report.counts.get(&"to"), Some(&2));
+    test::assert_eq(report.counts.len(), 4);
+}
+
+#[test]
+fn ranks_by_count_and_then_by_name() {
+    let words = ranking(count(&"b a c b").counts);
+    test::assert(words[0] == ("b", 2));
+    test::assert(words[1] == ("a", 1));
+    test::assert(words[2] == ("c", 1));
+}

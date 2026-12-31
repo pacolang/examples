@@ -1,0 +1,113 @@
+// Counts the words of every `.txt` file under a directory, eight files at a
+// time. Each file is read by its own task, inside a `scope` that waits for all.
+module words;
+
+use stdlib::env;
+use stdlib::fs;
+use stdlib::io;
+use stdlib::path;
+use stdlib::string;
+
+struct Report {
+    lines: i64,
+    counts: Map<string, i64>,
+}
+
+fn count(text: &string) -> Report {
+    let mut lines = 0;
+    let mut counts = Map::new();
+    for line in text.lines() {
+        lines += 1;
+        for word in line.split(&" ") {
+            let word = word.trim().to_lower();
+            if word.len() > 0 {
+                *counts.get_or_insert(word, 0) += 1;
+            }
+        }
+    }
+    Report { lines, counts }
+}
+
+fn read(path: &string) -> Result<Report, io::IoError> {
+    let text = io::read_file(path)?;
+    Ok(count(&text))
+}
+
+/// Adds the `.txt` files under `dir` to `found`.
+fn find(dir: &string, found: &mut Vec<string>) -> Result<(), io::IoError> {
+    for name in fs::list(dir)? {
+        let full = path::join(dir, &name);
+        if fs::metadata(&full)?.is_dir {
+            find(&full, found)?;
+        } else if path::extension(&full) == Some("txt") {
+            found.push(full);
+        }
+    }
+    Ok(())
+}
+
+/// The words from the most frequent to the least, in alphabetical order when
+/// two are as frequent.
+fn ranking(counts: Map<string, i64>) -> Vec<(string, i64)> {
+    let mut words = counts.into_iter().collect<Vec<(string, i64)>>();
+    words.sort_by(|a, b| {
+        let (word_a, count_a) = a;
+        let (word_b, count_b) = b;
+        if *count_a == *count_b { word_a.cmp(word_b) } else { *count_b - *count_a }
+    });
+    words
+}
+
+fn run(dir: &string) -> Result<i64, io::IoError> {
+    let mut files = Vec::new();
+    find(dir, &mut files)?;
+    let mut lines = 0;
+    let mut failed = 0;
+    let mut totals = Map::new();
+    scope(|s| {
+        s.limit(8);
+        let mut tasks = Vec::new();
+        for file in &files {
+            tasks.push(s.spawn(move || read(file)));
+        }
+        for task in tasks {
+            match task.join() {
+                Ok(Ok(report)) => {
+                    lines += report.lines;
+                    for (word, count) in report.counts {
+                        *totals.get_or_insert(word, 0) += count;
+                    }
+                }
+                Ok(Err(error)) => {
+                    failed += 1;
+                    print("skipped " + error.display());
+                }
+                Err(panic) => {
+                    failed += 1;
+                    print("skipped a file: " + panic.message());
+                }
+            }
+        }
+    });
+    print(files.len().display() + " files, " + lines.display() + " lines");
+    for (word, count) in ranking(totals).iter().take(10) {
+        print(count.display() + "\t" + *word);
+    }
+    Ok(failed)
+}
+
+fn main() -> i64 {
+    let args = env::args();
+    if args.len() != 2 {
+        print("usage: words <directory>");
+        return 2;
+    }
+    match run(&args[1]) {
+        Ok(0) => 0,
+        Ok(_) => 1,
+        Err(error) => {
+            print(error.display());
+            1
+        }
+    }
+}
