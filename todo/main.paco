@@ -69,19 +69,17 @@ fn run(matches: &cli::Matches) -> Result<(), string> {
     let path = matches.value("file").unwrap_or(&"todo.json").clone();
     let mut tasks = load(&path)?;
     match matches.command() {
-        Some((name, sub)) => {
-            if *name == "add" {
-                let title = sub.values("TITLE").join(&" ");
-                tasks.push(Task { title, done: false });
-                save(&path, &tasks)?;
-            } else if *name == "done" {
-                let index = position(sub.value("NUMBER").unwrap(), tasks.len())?;
-                tasks[index].done = true;
-                save(&path, &tasks)?;
-            } else {
-                show(&tasks, sub.has("all"));
-            }
+        Some(("add", options)) => {
+            let title = options.values("TITLE").join(&" ");
+            tasks.push(Task { title, done: false });
+            save(&path, &tasks)?;
         }
+        Some(("done", options)) => {
+            let index = position(options.value("NUMBER").unwrap(), tasks.len())?;
+            tasks[index].done = true;
+            save(&path, &tasks)?;
+        }
+        Some((_, options)) => show(&tasks, options.has("all")),
         None => show(&tasks, false),
     }
     Ok(())
